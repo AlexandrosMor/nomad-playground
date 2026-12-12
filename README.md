@@ -11,22 +11,22 @@ Controllers handle HTTP and validation; `PaymentService` applies simulation sett
 - Java 21
 - Docker (optional)
 
-Run `./gradlew clean build`, then `./gradlew bootRun`. The service listens on port 8080. Enable lab controls with `SPRING_PROFILES_ACTIVE=lab ./gradlew bootRun`.
+Run `./gradlew clean build`, then `./gradlew bootRun`. Open `http://localhost:8080/` for the payment dashboard; the service API is also available on port 8080. Enable lab controls with `SPRING_PROFILES_ACTIVE=lab ./gradlew bootRun`. If port 8080 is already in use, stop the other process or set `SERVER_PORT`, for example `SERVER_PORT=8081 ./gradlew bootRun`, then open `http://localhost:8081/`.
 
-For a one-command local launch, run `./run-local.sh`. It starts the app in the foreground through the Gradle wrapper, with the `lab` profile enabled by default. Set `SPRING_PROFILES_ACTIVE` before calling it to choose another profile; pass extra Gradle arguments after the script name.
+For a one-command local launch, run `./run-local.sh`. It starts the app in the foreground through the Gradle wrapper, with the `lab` profile enabled by default. Open `http://localhost:8080/` to view instance health, version, uptime, and test transactions or create a payment. The dashboard refreshes its status and transaction list every 10 seconds. Set `SPRING_PROFILES_ACTIVE` before calling the script to choose another profile; pass extra Gradle arguments after the script name.
 
 ## Docker
 
 Build the image and start a local container in the background:
 
 ```sh
-docker build -t payment-service:1.0.0 .
+docker build -t payment-service:3.0.0 .
 docker run --rm -d --name payment-service-local \
   -p 8080:8080 \
-  -e APP_VERSION=1.0.0 \
+  -e APP_VERSION=3.0.0 \
   -e INSTANCE_ID=local-container \
   -e SPRING_PROFILES_ACTIVE=lab \
-  payment-service:1.0.0
+  payment-service:3.0.0
 ```
 
 Wait for Spring Boot to finish starting, then make a request:
@@ -51,12 +51,12 @@ The request returns HTTP `201 Created` and a JSON payment response, for example:
   "paymentMethod": "BANCONTACT",
   "status": "AUTHORIZED",
   "instanceId": "local-container",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "createdAt": "2026-01-01T10:00:00Z"
 }
 ```
 
-Stop and remove the local container when finished with `docker stop payment-service-local`.
+Open `http://localhost:8080/` to use the dashboard in the container. Stop and remove the local container when finished with `docker stop payment-service-local`.
 
 The multi-stage image builds with Java 21, runs on the Java 21 JRE as UID 10001, and receives SIGTERM for graceful shutdown. Buildx can target ARM64 and AMD64.
 
@@ -91,13 +91,13 @@ curl -X POST http://localhost:28228/api/v1/payments \
 
 Nomad assigns host ports dynamically, and they can change when allocations are replaced. Check `./status.sh` again after a redeploy. The three instances each keep their own in-memory payments.
 
-`--build` rebuilds the local image and reschedules active allocations one at a time. Each replacement uses the refreshed local `payment-service:1.0.0` image. `restart.sh` runs the stop sequence followed by startup; `restart.sh --build` also rebuilds the image.
+`--build` rebuilds the local image and reschedules active allocations one at a time. Each replacement uses the refreshed local `payment-service:3.0.0` image. `restart.sh` runs the stop sequence followed by startup; `restart.sh --build` also rebuilds the image.
 
 `stop.sh` asks Nomad to stop only the `payment-service` job, waits for its allocations to exit, then checks the saved PID, command line, and process start time before sending SIGTERM to an agent started by these scripts. An externally started compatible agent is left running. The image and Nomad data directories remain on disk. The script removes its deployment marker so a later start knows to register the stopped job again.
 
 `status.sh` reads live state from Nomad and Docker, then calls the health and info endpoints for each allocation. `logs.sh all` finds active allocations and prefixes their application logs with the instance ID; `logs.sh alloc` selects one allocation. Agent logs are tailed from the configured log file when the agent was started by `start.sh`.
 
-Each payment container has its own in-memory repository. Requests sent to different ports may reach different instances, and payment data is not synchronized between them. The Nomad scripts do not install Nomad or Docker, configure a production cluster, or stop Docker Desktop.
+Each payment container has its own in-memory repository. Requests sent to different ports may reach different instances, and payment data is not synchronized between them. The dashboard is available at `http://localhost:<PORT>/` for each port printed by `./status.sh`; it shows that allocation's health, version, uptime, and test transactions. The Nomad scripts do not install Nomad or Docker, configure a production cluster, or stop Docker Desktop.
 
 ```sh
 ./start.sh             # build the image only if missing; deploy or reuse the current deployment
@@ -164,7 +164,7 @@ Delay accepts 0–30000 milliseconds; error rate accepts 0–100 percent. Reset 
 | Environment variable | Default | Description |
 |---|---:|---|
 | `SERVER_PORT` | `8080` | HTTP port |
-| `APP_VERSION` | `1.0.0` | Version returned by API |
+| `APP_VERSION` | `3.0.0` | Version returned by API |
 | `INSTANCE_ID` | container `HOSTNAME`, else `local-instance` | Instance identifier |
 | `PAYMENT_DELAY_MS` | `0` | Startup simulation delay (0–30000) |
 | `PAYMENT_ERROR_RATE` | `0` | Startup simulated error percentage (0–100) |

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment Service Console</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      color: #17211d;
+      background: #f3f6f4;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    header { background: #13231d; color: #f4f8f6; padding: 28px max(24px, calc((100% - 1180px) / 2)); }
+    header p { color: #b7c9c0; margin: 7px 0 0; }
+    h1 { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -0.035em; }
+    main { max-width: 1180px; margin: 28px auto; padding: 0 24px 40px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+    h2 { font-size: 1.05rem; margin: 0; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .card, .panel { background: #fff; border: 1px solid #dfe7e2; border-radius: 12px; box-shadow: 0 2px 8px #13231d0a; }
+    .card { padding: 17px 18px; min-height: 100px; }
+    .label { color: #607068; font-size: .79rem; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; }
+    .value { display: block; margin-top: 10px; font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
+    .value.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86rem; }
+    .pill { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #99a59e; }
+    .pill.up .dot { background: #16835d; }
+    .pill.down .dot { background: #c23e3e; }
+    .layout { display: grid; grid-template-columns: minmax(260px, .75fr) minmax(0, 1.8fr); gap: 18px; align-items: start; }
+    .panel { padding: 20px; }
+    .panel h2 { margin-bottom: 17px; }
+    label { display: block; color: #34443c; font-size: .87rem; font-weight: 600; margin: 13px 0 6px; }
+    input, select { width: 100%; padding: 10px 11px; border: 1px solid #ccd8d1; border-radius: 7px; background: #fff; color: inherit; font: inherit; }
+    input:focus, select:focus { outline: 2px solid #4aa77e; outline-offset: 1px; border-color: #27865d; }
+    button { border: 0; border-radius: 7px; background: #087c51; color: #fff; cursor: pointer; font: inherit; font-weight: 650; padding: 10px 14px; }
+    button:hover { background: #066643; }
+    button:disabled { opacity: .6; cursor: wait; }
+    button.secondary { background: #e8efeb; color: #26372f; }
+    button.secondary:hover { background: #dce7e1; }
+    #create-button { width: 100%; margin-top: 19px; }
+    #notice { min-height: 1.25em; color: #176b4b; font-size: .88rem; overflow-wrap: anywhere; }
+    #notice.error { color: #a52e2e; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .88rem; }
+    th { color: #607068; font-size: .75rem; letter-spacing: .045em; text-transform: uppercase; }
+    th, td { padding: 11px 9px; border-bottom: 1px solid #e8eeea; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: 0; }
+    td { overflow-wrap: anywhere; }
+    .status { display: inline-block; border-radius: 999px; padding: 3px 8px; background: #e8efeb; color: #33443b; font-size: .76rem; font-weight: 700; }
+    .status.AUTHORIZED { background: #e2f4eb; color: #176b4b; }
+    .status.ERROR, .status.DECLINED { background: #fae9e7; color: #9c302a; }
+    footer { color: #607068; margin-top: 20px; font-size: .84rem; }
+    footer a { color: #087c51; }
+    @media (max-width: 820px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { main { padding-inline: 14px; } header { padding-inline: 18px; } .cards { gap: 9px; } .card { padding: 14px; } .panel { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Payment Service Console</h1>
+    <p>Local orchestration lab · instance status and test payments</p>
+  </header>
+  <main>
+    <section aria-labelledby="overview-title">
+      <div class="section-heading">
+        <h2 id="overview-title">Instance overview</h2>
+        <button id="refresh-button" class="secondary" type="button">Refresh</button>
+      </div>
+      <div class="cards">
+        <article class="card"><span class="label">Health</span><strong id="health-value" class="value pill"><i class="dot"></i><span>Checking…</span></strong></article>
+        <article class="card"><span class="label">Version</span><strong id="version-value" class="value">—</strong></article>
+        <article class="card"><span class="label">Instance ID</span><strong id="instance-value" class="value mono">—</strong></article>
+        <article class="card"><span class="label">Uptime</span><strong id="uptime-value" class="value">—</strong></article>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="create-title">
+        <h2 id="create-title">Create a test payment</h2>
+        <form id="payment-form">
+          <label for="merchant-id">Merchant ID</label>
+          <input id="merchant-id" name="merchantId" value="merchant-001" maxlength="100" required>
+
+          <label for="amount">Amount</label>
+          <input id="amount" name="amount" type="number" min="0.01" step="0.01" value="100.50" required>
+
+          <label for="currency">Currency</label>
+          <input id="currency" name="currency" value="EUR" pattern="[A-Z]{3}" maxlength="3" required>
+
+          <label for="payment-method">Payment method</label>
+          <select id="payment-method" name="paymentMethod">
+            <option>VISA</option>
+            <option>MASTERCARD</option>
+            <option selected>BANCONTACT</option>
+            <option>GIROCARD</option>
+            <option>CARTES_BANCAIRES</option>
+          </select>
+
+          <button id="create-button" type="submit">Create payment</button>
+          <p id="notice" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="payments-title">
+        <div class="section-heading">
+          <h2 id="payments-title">Test transactions</h2>
+          <span id="payment-count" class="label">0 payments</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Created</th><th>Merchant</th><th>Amount</th><th>Method</th><th>Status</th><th>Payment ID</th></tr></thead>
+            <tbody id="payments-body"><tr><td colspan="6">Loading payments…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Payments are stored in memory by this instance. <a href="/actuator/health">Health JSON</a> · <a href="/actuator/prometheus">Prometheus metrics</a>
+    </footer>
+  </main>
+
+  <script>
+    const healthValue = document.getElementById('health-value');
+    const versionValue = document.getElementById('version-value');
+    const instanceValue = document.getElementById('instance-value');
+    const uptimeValue = document.getElementById('uptime-value');
+    const paymentsBody = document.getElementById('payments-body');
+    const paymentCount = document.getElementById('payment-count');
+    const notice = document.getElementById('notice');
+    const createButton = document.getElementById('create-button');
+
+    async function fetchJson(url, options) {
+      const response = await fetch(url, options);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = Array.isArray(data.message) ? data.message.join(', ') : data.message;
+        throw new Error(detail || `${response.status} ${response.statusText}`);
+      }
+      return { data, response };
+    }
+
+    function formatUptime(seconds) {
+      const value = Number(seconds) || 0;
+      const hours = Math.floor(value / 3600);
+      const minutes = Math.floor((value % 3600) / 60);
+      const remainder = value % 60;
+      if (hours) return `${hours}h ${minutes}m`;
+      if (minutes) return `${minutes}m ${remainder}s`;
+      return `${remainder}s`;
+    }
+
+    function cell(row, value, className) {
+      const element = document.createElement('td');
+      element.textContent = value;
+      if (className) element.className = className;
+      row.appendChild(element);
+      return element;
+    }
+
+    function renderPayments(payments) {
+      paymentsBody.replaceChildren();
+      paymentCount.textContent = `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}`;
+      if (!payments.length) {
+        const row = document.createElement('tr');
+        cell(row, 'No payments on this instance yet. Create one with the form.', 'empty');
+        row.firstElementChild.colSpan = 6;
+        paymentsBody.appendChild(row);
+        return;
+      }
+      for (const payment of payments) {
+        const row = document.createElement('tr');
+        cell(row, payment.createdAt ? new Date(payment.createdAt).toLocaleString() : '—');
+        cell(row, payment.merchantId || '—');
+        let amount = `${payment.amount} ${payment.currency}`;
+        try { amount = new Intl.NumberFormat(undefined, { style: 'currency', currency: payment.currency }).format(Number(payment.amount)); } catch (_) { }
+        cell(row, amount);
+        cell(row, payment.paymentMethod || '—');
+        const statusCell = cell(row, payment.status || 'UNKNOWN');
+        const badge = document.createElement('span');
+        badge.className = `status ${payment.status || ''}`;
+        badge.textContent = payment.status || 'UNKNOWN';
+        statusCell.replaceChildren(badge);
+        cell(row, payment.paymentId || '—', 'mono');
+        paymentsBody.appendChild(row);
+      }
+    }
+
+    function showNotice(message, isError = false) {
+      notice.textContent = message;
+      notice.classList.toggle('error', isError);
+    }
+
+    async function refreshDashboard() {
+      const results = await Promise.allSettled([
+        fetch('/actuator/health').then(async response => ({ response, data: await response.json() })),
+        fetchJson('/api/v1/info'),
+        fetchJson('/api/v1/payments')
+      ]);
+
+      const [healthResult, infoResult, paymentsResult] = results;
+      if (healthResult.status === 'fulfilled') {
+        const { response, data } = healthResult.value;
+        const state = data.status || 'UNKNOWN';
+        healthValue.className = `value pill ${state === 'UP' && response.ok ? 'up' : 'down'}`;
+        healthValue.lastElementChild.textContent = state;
+      } else {
+        healthValue.className = 'value pill down';
+        healthValue.lastElementChild.textContent = 'Unavailable';
+      }
+
+      if (infoResult.status === 'fulfilled') {
+        const info = infoResult.value.data;
+        versionValue.textContent = info.version || '—';
+        instanceValue.textContent = info.instanceId || '—';
+        uptimeValue.textContent = formatUptime(info.uptimeSeconds);
+      } else {
+        versionValue.textContent = 'Unavailable';
+        instanceValue.textContent = 'Unavailable';
+        uptimeValue.textContent = 'Unavailable';
+      }
+
+      if (paymentsResult.status === 'fulfilled') {
+        renderPayments(paymentsResult.value.data);
+      } else {
+        renderPayments([]);
+        const row = paymentsBody.querySelector('.empty');
+        if (row) row.textContent = `Could not load payments: ${paymentsResult.reason.message}`;
+      }
+    }
+
+    document.getElementById('refresh-button').addEventListener('click', refreshDashboard);
+    document.getElementById('payment-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      createButton.disabled = true;
+      showNotice('Creating payment…');
+      const formData = new FormData(event.currentTarget);
+      const payload = Object.fromEntries(formData.entries());
+      payload.amount = Number(payload.amount);
+      try {
+        const result = await fetchJson('/api/v1/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        showNotice(`Created ${result.data.status} payment ${result.data.paymentId}`);
+        await refreshDashboard();
+      } catch (error) {
+        showNotice(`Payment request failed: ${error.message}`, true);
+      } finally {
+        createButton.disabled = false;
+      }
+    });
+
+    refreshDashboard();
+    window.setInterval(refreshDashboard, 10000);
+  </script>
+</body>
+</html>

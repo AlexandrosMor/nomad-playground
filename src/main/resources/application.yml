@@ -24,7 +24,7 @@ management:
     tags:
       application: payment-service
 app:
-  version: ${APP_VERSION:1.0.0}
+  version: ${APP_VERSION:3.0.0}
   instance-id: ${INSTANCE_ID:${HOSTNAME:local-instance}}
   payment-delay-ms: ${PAYMENT_DELAY_MS:0}
   payment-error-rate: ${PAYMENT_ERROR_RATE:0}
