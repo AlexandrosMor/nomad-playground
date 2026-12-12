@@ -13,6 +13,8 @@ Controllers handle HTTP and validation; `PaymentService` applies simulation sett
 
 Run `./gradlew clean build`, then `./gradlew bootRun`. The service listens on port 8080. Enable lab controls with `SPRING_PROFILES_ACTIVE=lab ./gradlew bootRun`.
 
+For a one-command local launch, run `./run-local.sh`. It starts the app in the foreground through the Gradle wrapper, with the `lab` profile enabled by default. Set `SPRING_PROFILES_ACTIVE` before calling it to choose another profile; pass extra Gradle arguments after the script name.
+
 ## Docker
 
 ```sh
