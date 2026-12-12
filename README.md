@@ -17,14 +17,52 @@ For a one-command local launch, run `./run-local.sh`. It starts the app in the f
 
 ## Docker
 
+Build the image and start a local container in the background:
+
 ```sh
 docker build -t payment-service:1.0.0 .
-docker run --rm -p 8080:8080 -e APP_VERSION=1.0.0 -e SPRING_PROFILES_ACTIVE=lab payment-service:1.0.0
+docker run --rm -d --name payment-service-local \
+  -p 8080:8080 \
+  -e APP_VERSION=1.0.0 \
+  -e INSTANCE_ID=local-container \
+  -e SPRING_PROFILES_ACTIVE=lab \
+  payment-service:1.0.0
 ```
+
+Wait for Spring Boot to finish starting, then make a request:
+
+```sh
+docker logs -f payment-service-local
+# Once the log says "Started PaymentServiceApplication", press Ctrl-C to leave log-follow mode.
+
+curl -i http://localhost:8080/api/v1/payments \
+  -H 'Content-Type: application/json' \
+  -d '{"merchantId":"merchant-001","amount":100.50,"currency":"EUR","paymentMethod":"BANCONTACT"}'
+```
+
+The request returns HTTP `201 Created` and a JSON payment response, for example:
+
+```json
+{
+  "paymentId": "generated-uuid",
+  "merchantId": "merchant-001",
+  "amount": 100.50,
+  "currency": "EUR",
+  "paymentMethod": "BANCONTACT",
+  "status": "AUTHORIZED",
+  "instanceId": "local-container",
+  "version": "1.0.0",
+  "createdAt": "2026-01-01T10:00:00Z"
+}
+```
+
+Stop and remove the local container when finished with `docker stop payment-service-local`.
 
 The multi-stage image builds with Java 21, runs on the Java 21 JRE as UID 10001, and receives SIGTERM for graceful shutdown. Buildx can target ARM64 and AMD64.
 
 ## Local Nomad environment (macOS Apple Silicon)
+
+<a href="https://developer.hashicorp.com/nomad/docs"><img alt="HashiCorp Nomad logo" src="https://raw.githubusercontent.com/hashicorp/web-unified-docs/main/content/nomad/v1.11.x/img/logo-hashicorp.svg" width="260"></a>
 
 Prerequisites: Docker Desktop, Nomad, `jq`, `curl`, `nc`, and the image build dependencies above. The scripts use the existing `payment.nomad.hcl` and run the Nomad dev agent without `sudo`, storing its data under `~/nomad-data`. The first startup opens Docker Desktop when needed and waits for its engine.
 
@@ -42,6 +80,16 @@ The normal startup path is:
 6. It waits for three running allocations, reads each allocation's dynamic port from Nomad, and checks `/actuator/health` on each port before printing the endpoint summary.
 
 The scripts use the Nomad API and CLI for allocation state. They use Docker's `com.hashicorp.nomad.alloc_id` label when the allocation response does not include a container ID. Ports and allocation IDs in the output therefore come from the running deployment, not fixed values in the scripts.
+
+To call an instance deployed by Nomad, run `./status.sh` and use one of the `PORT` values it prints. For example, if it prints `28228`, send requests to `http://localhost:28228`:
+
+```sh
+curl -X POST http://localhost:28228/api/v1/payments \
+  -H 'Content-Type: application/json' \
+  -d '{"merchantId":"merchant-001","amount":100.50,"currency":"EUR","paymentMethod":"BANCONTACT"}'
+```
+
+Nomad assigns host ports dynamically, and they can change when allocations are replaced. Check `./status.sh` again after a redeploy. The three instances each keep their own in-memory payments.
 
 `--build` rebuilds the local image and reschedules active allocations one at a time. Each replacement uses the refreshed local `payment-service:1.0.0` image. `restart.sh` runs the stop sequence followed by startup; `restart.sh --build` also rebuilds the image.
 
@@ -73,6 +121,8 @@ The scripts accept timeout overrides in seconds: `DOCKER_TIMEOUT` (120), `NOMAD_
 On `--build`, the script reschedules allocations one at a time after the image rebuild. This creates new containers from the updated local image tag without changing the existing job's application configuration.
 
 ## API examples
+
+The examples in this section use port 8080 for `./run-local.sh` or the standalone Docker command above. When the application is deployed through Nomad, use a dynamic `PORT` from `./status.sh` instead of 8080.
 
 Create a payment:
 
