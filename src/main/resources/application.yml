@@ -1,0 +1,30 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+spring:
+  application:
+    name: payment-service
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
+management:
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      application: payment-service
+app:
+  version: ${APP_VERSION:1.0.0}
+  instance-id: ${INSTANCE_ID:${HOSTNAME:local-instance}}
+  payment-delay-ms: ${PAYMENT_DELAY_MS:0}
+  payment-error-rate: ${PAYMENT_ERROR_RATE:0}
